@@ -1,0 +1,415 @@
+// Graccount — PostgreSQL Schema via Prisma ORM
+// Version: 1.0 | Aligned with PRD v1.0
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── ENUMS ────────────────────────────────────────────────
+
+enum Role {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+enum SubscriptionTier {
+  FREE
+  STANDARD
+  ENTERPRISE
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  UNPAID
+}
+
+enum ArticleSource {
+  TAXHEAVEN
+  DIAVGEIA
+  MITOS
+  MANUAL
+}
+
+enum ArticlePriority {
+  URGENT         // Deadlines within 7 days
+  STRUCTURAL     // Tax rate / core law changes
+  INFORMATIONAL  // General market news
+}
+
+enum ArticleStatus {
+  PENDING    // Ingested, awaiting AI processing
+  PROCESSED  // AI summarized + categorized
+  ARCHIVED
+}
+
+enum DeadlineType {
+  TAX_FILING
+  VAT_RETURN
+  SOCIAL_SECURITY
+  CORPORATE
+  SUBSIDY
+  CUSTOM
+}
+
+enum DeadlineEventKind {
+  OPENING
+  CLOSING
+  IMPLEMENTATION
+}
+
+enum DeadlinePriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum AlertChannel {
+  EMAIL
+  PUSH
+  SMS
+}
+
+// ─── TENANT (Multi-tenant root) ──────────────────────────
+
+model Tenant {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  maxSeats  Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users          User[]
+  subscriptions  Subscription[]
+  clientProfiles ClientProfile[]
+  deadlines      Deadline[]
+  savedArticles  SavedArticle[]
+
+  @@map("tenants")
+}
+
+// ─── USERS ────────────────────────────────────────────────
+
+model User {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  hashedPassword String?
+  firstName      String?
+  lastName       String?
+  avatarUrl      String?
+  role           Role      @default(MEMBER)
+  emailVerified  Boolean   @default(false)
+  lastLoginAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  savedArticles  SavedArticle[]
+  searchHistory  SearchHistory[]
+  deadlineAlerts DeadlineAlert[]
+  briefingPrefs  BriefingPreference?
+
+  @@index([tenantId])
+  @@index([email])
+  @@map("users")
+}
+
+// ─── SUBSCRIPTIONS (Stripe) ──────────────────────────────
+
+model Subscription {
+  id                   String             @id @default(cuid())
+  stripeCustomerId     String             @unique
+  stripeSubscriptionId String?            @unique
+  stripePriceId        String?
+  tier                 SubscriptionTier   @default(FREE)
+  status               SubscriptionStatus @default(TRIALING)
+  currentPeriodStart   DateTime?
+  currentPeriodEnd     DateTime?
+  cancelAtPeriodEnd    Boolean            @default(false)
+  trialEndsAt          DateTime?
+  seats                Int                @default(1)  // Enterprise: up to 5
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  invoices Invoice[]
+
+  @@index([tenantId])
+  @@index([stripeCustomerId])
+  @@map("subscriptions")
+}
+
+model Invoice {
+  id              String    @id @default(cuid())
+  stripeInvoiceId String    @unique
+  amountDue       Int       // euro cents
+  amountPaid      Int
+  currency        String    @default("eur")
+  status          String
+  invoiceUrl      String?
+  paidAt          DateTime?
+  createdAt       DateTime  @default(now())
+
+  subscriptionId String
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@index([subscriptionId])
+  @@map("invoices")
+}
+
+// ─── ARTICLES (Ingested content) ─────────────────────────
+
+model Article {
+  id             String          @id @default(cuid())
+  externalId     String?         @unique   // Source system ID for deduplication
+  title          String
+  summary        String?         @db.Text  // AI-generated 10-word summary
+  actionRequired String?         @db.Text  // AI bullet points
+  affectedParties String?        @db.Text  // "Freelancers", "SA Companies" etc.
+  body           String?         @db.Text
+  sourceUrl      String?                   // Direct link to original (PRD §9 requirement)
+  source         ArticleSource
+  priority       ArticlePriority @default(INFORMATIONAL)
+  status         ArticleStatus   @default(PENDING)
+  publishedAt    DateTime?
+  scrapedAt      DateTime        @default(now())
+  processedAt    DateTime?                 // When AI finished processing
+  pineconeId     String?                   // Vector embedding reference
+  embeddingModel String?                   // e.g. "text-embedding-3-small"
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  categories     ArticleCategory[]
+  savedArticles  SavedArticle[]
+  extractedDates ExtractedDate[]
+
+  @@index([source, publishedAt])
+  @@index([priority])
+  @@index([externalId])
+  @@index([status])
+  @@map("articles")
+}
+
+model Category {
+  id       String  @id @default(cuid())
+  name     String  @unique   // "Tax", "Labor/Insurance", "Company Law", "Subsidies/Vouchers"
+  slug     String  @unique
+  color    String?            // For UI: red, blue, green per PRD §6
+  parentId String?
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryTree")
+
+  articles ArticleCategory[]
+
+  @@map("categories")
+}
+
+model ArticleCategory {
+  articleId  String
+  categoryId String
+  article    Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([articleId, categoryId])
+  @@map("article_categories")
+}
+
+/// AI-extracted dates from articles (PRD §4.2 Date Extraction)
+model ExtractedDate {
+  id        String            @id @default(cuid())
+  date      DateTime
+  kind      DeadlineEventKind // OPENING, CLOSING, IMPLEMENTATION
+  label     String?           // Human-readable label
+  createdAt DateTime          @default(now())
+
+  articleId String
+  article   Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@index([date])
+  @@map("extracted_dates")
+}
+
+model SavedArticle {
+  id        String   @id @default(cuid())
+  notes     String?  @db.Text
+  createdAt DateTime @default(now())
+
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  articleId String
+  article   Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  tenantId  String
+  tenant    Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, articleId])
+  @@index([tenantId])
+  @@map("saved_articles")
+}
+
+// ─── DEADLINES & CALENDAR ────────────────────────────────
+
+model Deadline {
+  id          String           @id @default(cuid())
+  title       String
+  description String?          @db.Text
+  type        DeadlineType
+  priority    DeadlinePriority @default(MEDIUM)
+  dueDate     DateTime
+  isRecurring Boolean          @default(false)
+  cronExpr    String?
+  completed   Boolean          @default(false)
+  completedAt DateTime?
+  googleEventId  String?       // Google Calendar sync
+  outlookEventId String?       // Outlook Calendar sync
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  tenantId        String
+  tenant          Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  clientProfileId String?
+  clientProfile   ClientProfile? @relation(fields: [clientProfileId], references: [id])
+
+  alerts DeadlineAlert[]
+
+  @@index([tenantId, dueDate])
+  @@index([type, dueDate])
+  @@map("deadlines")
+}
+
+model DeadlineAlert {
+  id        String       @id @default(cuid())
+  alertAt   DateTime
+  sent      Boolean      @default(false)
+  channel   AlertChannel @default(EMAIL)
+  createdAt DateTime     @default(now())
+
+  deadlineId String
+  deadline   Deadline @relation(fields: [deadlineId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([alertAt, sent])
+  @@map("deadline_alerts")
+}
+
+// ─── CLIENT PROFILES (Premium feature) ───────────────────
+
+model ClientProfile {
+  id           String   @id @default(cuid())
+  companyName  String?
+  vatNumber    String?  // ΑΦΜ
+  taxOffice    String?  // ΔΟΥ
+  legalForm    String?  // ΟΕ, ΕΠΕ, ΑΕ, ΙΚΕ, Ατομική
+  industry     String?  // e.g. "HORECA" for client filtering (PRD §4.3)
+  contactName  String?
+  contactEmail String?
+  contactPhone String?
+  address      String?
+  notes        String?  @db.Text
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tenantId  String
+  tenant    Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  deadlines Deadline[]
+
+  @@index([tenantId])
+  @@index([vatNumber])
+  @@index([industry])
+  @@map("client_profiles")
+}
+
+// ─── SEARCH & BRIEFING ──────────────────────────────────
+
+model SearchHistory {
+  id        String   @id @default(cuid())
+  query     String
+  filters   Json?
+  results   Int      @default(0)
+  createdAt DateTime @default(now())
+
+  userId String
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("search_history")
+}
+
+/// User preferences for Daily Briefing email (PRD §4.4)
+model BriefingPreference {
+  id           String   @id @default(cuid())
+  enabled      Boolean  @default(true)
+  sendAt       String   @default("07:00") // HH:mm in user's timezone
+  timezone     String   @default("Europe/Athens")
+  categories   String[] // Filter briefing by category slugs
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("briefing_preferences")
+}
+
+/// Legal documents and laws database for AI reference
+model Law {
+  id            String   @id @default(cuid())
+  title         String   @db.Text                 // Official law name
+  type          LawType                            // LAW, FEK, CIRCULAR, MD, REGULATION
+  reference     String?                            // Law number e.g. "4172/2013", "FEK A 58/2024"
+  sourceUrl     String                             // Original URL
+  sourceName    String                             // e.g. "Εθνικό Τυπογραφείο", "ΑΑΔΕ"
+  summary       String?  @db.Text                 // Short description
+  content       String   @db.Text                 // Full extracted text
+  chunkCount    Int      @default(0)              // Number of embedding chunks
+  publishedAt   DateTime?
+  ingestedAt    DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  chunks LawChunk[]
+
+  @@index([type])
+  @@index([reference])
+  @@map("laws")
+}
+
+enum LawType {
+  LAW          // Νόμος
+  FEK          // ΦΕΚ - Government Gazette
+  CIRCULAR     // Εγκύκλιος
+  MD           // Ministerial Decision
+  REGULATION   // EU Regulation
+  CODIFICATION // Κωδικοποίηση
+}
+
+/// Chunks of law text with vector embeddings for semantic search
+model LawChunk {
+  id         String   @id @default(cuid())
+  index      Int                                // Chunk position (0-based)
+  content    String   @db.Text                  // Chunk text
+  tokenCount Int      @default(0)               // Approximate token count
+  embedding  Bytes?                              // Vector embedding (1536 floats)
+  createdAt  DateTime @default(now())
+
+  lawId String
+  law   Law @relation(fields: [lawId], references: [id], onDelete: Cascade)
+
+  @@index([lawId])
+  @@map("law_chunks")
+}

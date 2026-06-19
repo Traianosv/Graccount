@@ -1,0 +1,42 @@
+{
+  "backend": "Local PDF retrieval",
+  "files": [
+    {
+      "title": "KODIKAS FOROLOGIAS EISODIMATOS",
+      "path": "/Users/traianos/Documents/LAWS/KODIKAS-FOROLOGIAS-EISODIMATOS.pdf",
+      "characters": 157042,
+      "extractable": true
+    },
+    {
+      "title": "N F 2031412992.3190 kodikopoiimenos",
+      "path": "/Users/traianos/Documents/LAWS/N_F-2031412992.3190-kodikopoiimenos.pdf",
+      "characters": 60965,
+      "extractable": true
+    },
+    {
+      "title": "Regulation (EC) No 1606 2002 of the European Parliament and of the Council of 19 July 2002 on the application of international accounting standards (EUR 2002 1606)",
+      "path": "/Users/traianos/Documents/LAWS/Regulation_(EC)_No_1606-2002_of_the_European_Parliament_and_of_the_Council_of_19_July_2002_on_the_application_of_international_accounting_standards_(EUR_2002-1606).pdf",
+      "characters": 23262,
+      "extractable": true
+    },
+    {
+      "title": "Κώδικας Φορολογίας Εισοδήματος",
+      "path": "/Users/traianos/Documents/LAWS/Κώδικας-Φορολογίας-Εισοδήματος.pdf",
+      "characters": 531083,
+      "extractable": true
+    },
+    {
+      "title": "ΝΟΜΟΣ 4172 2013",
+      "path": "/Users/traianos/Documents/LAWS/ΝΟΜΟΣ 4172_2013.pdf",
+      "characters": 351015,
+      "extractable": true
+    },
+    {
+      "title": "Νόμος 5297 2026   ΦΕΚ 64 Α 28 4 2026   ΕΠΙΧΕΙΡΗΣΕΙΣ",
+      "path": "/Users/traianos/Documents/LAWS/Νόμος 5297_2026 - ΦΕΚ 64_Α_28-4-2026 - ΕΠΙΧΕΙΡΗΣΕΙΣ.pdf",
+      "characters": 0,
+      "extractable": false,
+      "note": "No extractable text found. OCR is required for searchable content."
+    }
+  ]
+}

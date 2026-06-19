@@ -1,0 +1,49 @@
+{
+  "users": [
+    {
+      "id": "devusr_1779813263472_75g2rc",
+      "email": "codex.auth.test+1@example.com",
+      "hashedPassword": "scrypt:a3e5cc8380320450923663b7012ea3ff:65701d22f0dc78c873740a42e1c77fb30ae8729f64fa19e564b32a5c4640d9ea56aeb547248ccdc321c8798dee87543b5ad6dc015231d599516971103fd25e45",
+      "firstName": "Codex",
+      "lastName": "Tester",
+      "role": "OWNER",
+      "tenantId": "devtenant_1779813263472_8nmss2",
+      "tenantName": "Codex Test Tenant",
+      "tenantSlug": "codex-test-tenant",
+      "emailVerified": false,
+      "createdAt": "2026-05-26T16:34:23.498Z",
+      "updatedAt": "2026-05-26T16:34:28.239Z",
+      "lastLoginAt": "2026-05-26T16:34:28.239Z"
+    },
+    {
+      "id": "dev_admin_user",
+      "email": "admin@graccount.gr",
+      "hashedPassword": "scrypt:5ff570df1c72bf85ace8e86227a852e9:d8f9419459c8ef65775beb6770bd1a8d8df272c637c82df4be433d2d6c0be0866f1ed8bbe73d00a656ec73e05b623af67a7c67ac4ff98497276aeaac02c2b343",
+      "firstName": "System",
+      "lastName": "Admin",
+      "role": "OWNER",
+      "tenantId": "dev_admin_tenant",
+      "tenantName": "Test Firm",
+      "tenantSlug": "test-firm",
+      "emailVerified": true,
+      "createdAt": "2026-05-26T16:37:09.566Z",
+      "updatedAt": "2026-05-26T16:45:55.507Z",
+      "lastLoginAt": "2026-05-26T16:45:55.507Z"
+    },
+    {
+      "id": "devusr_1779813504830_4vytoi",
+      "email": "test@example.com",
+      "hashedPassword": "scrypt:5b45c4678aa6a8e2b85da7851ac57236:73ec852018a87ca080c36dc41103e1c8af60390709e0c12b9b099d51e72d957e5db9da95f1ad11d203d2057168ea6254330e238b5cb4568359b8f62325c520fc",
+      "firstName": "123",
+      "lastName": "123",
+      "role": "OWNER",
+      "tenantId": "devtenant_1779813504830_a65lav",
+      "tenantName": "12345",
+      "tenantSlug": "12345",
+      "emailVerified": false,
+      "createdAt": "2026-05-26T16:38:24.870Z",
+      "updatedAt": "2026-05-26T16:57:08.212Z",
+      "lastLoginAt": "2026-05-26T16:57:08.212Z"
+    }
+  ]
+}
